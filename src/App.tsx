@@ -1,23 +1,17 @@
-import { useEffect, useState } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type TouchEvent,
+} from 'react'
 import './App.css'
-
-type TelegramUser = {
-  id: number
-  username?: string
-  first_name?: string
-  photo_url?: string
-}
 
 type TelegramWebApp = {
   initData: string
   ready: () => void
   expand: () => void
-  BackButton?: {
-    show: () => void
-    hide: () => void
-    onClick: (callback: () => void) => void
-    offClick: (callback: () => void) => void
-  }
 }
 
 type Profile = {
@@ -34,11 +28,19 @@ type Recipient = {
   first_name: string
 }
 
-type Screen = 'home' | 'transfer' | 'services' | 'tasks' | 'referrals'
+type Screen = 'home' | 'services' | 'transfer' | 'tasks' | 'referrals'
 
 const telegram = (window as Window & {
   Telegram?: { WebApp?: TelegramWebApp }
 }).Telegram?.WebApp
+
+const screenOrder: Screen[] = [
+  'home',
+  'services',
+  'transfer',
+  'tasks',
+  'referrals',
+]
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '')
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -52,17 +54,14 @@ async function api<T>(
     throw new Error('Не заданы настройки Supabase в .env.local')
   }
 
-  const response = await fetch(
-    `${supabaseUrl}/functions/v1/telegram-api`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseKey,
-      },
-      body: JSON.stringify({ action, initData, ...values }),
+  const response = await fetch(`${supabaseUrl}/functions/v1/telegram-api`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: supabaseKey,
     },
-  )
+    body: JSON.stringify({ action, initData, ...values }),
+  })
 
   const result = await response.json().catch(() => ({}))
 
@@ -74,7 +73,7 @@ async function api<T>(
 }
 
 function Icon({ name }: { name: string }) {
-  const paths: Record<string, React.ReactNode> = {
+  const paths: Record<string, ReactNode> = {
     chart: (
       <>
         <path d="M4 19V5" />
@@ -139,6 +138,7 @@ function Icon({ name }: { name: string }) {
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home')
+  const [transitionDirection, setTransitionDirection] = useState(1)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [pageError, setPageError] = useState('')
   const [toast, setToast] = useState('')
@@ -150,6 +150,7 @@ export default function App() {
   const [confirmAmount, setConfirmAmount] = useState<number | null>(null)
   const [transferKey, setTransferKey] = useState('')
   const [busy, setBusy] = useState(false)
+  const swipeStart = useRef<{ x: number; y: number } | null>(null)
 
   const initData = telegram?.initData ?? ''
 
@@ -189,7 +190,9 @@ export default function App() {
         .then((found) => {
           if (cancelled) return
           setRecipient(found)
-          setLookupMessage(`Найден: ${found.first_name || `@${found.username}`}`)
+          setLookupMessage(
+            `Найден: ${found.first_name || `@${found.username}`}`,
+          )
         })
         .catch((error: Error) => {
           if (cancelled) return
@@ -203,14 +206,51 @@ export default function App() {
     }
   }, [username, screen, initData])
 
+  function navigateTo(nextScreen: Screen) {
+    const currentIndex = screenOrder.indexOf(screen)
+    const nextIndex = screenOrder.indexOf(nextScreen)
+    setTransitionDirection(nextIndex >= currentIndex ? 1 : -1)
+    setScreen(nextScreen)
+  }
+
   function goBack() {
-    setScreen('home')
+    navigateTo('home')
     setConfirmAmount(null)
   }
 
-  function openScreen(next: Screen) {
-    setPageError('')
-    setScreen(next)
+  function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
+    if (confirmAmount !== null) return
+
+    const target = event.target
+    if (
+      target instanceof Element &&
+      target.closest('input, textarea, .confirm-modal')
+    ) {
+      swipeStart.current = null
+      return
+    }
+
+    const touch = event.touches[0]
+    swipeStart.current = { x: touch.clientX, y: touch.clientY }
+  }
+
+  function handleTouchEnd(event: TouchEvent<HTMLDivElement>) {
+    if (!swipeStart.current || confirmAmount !== null) return
+
+    const touch = event.changedTouches[0]
+    const deltaX = touch.clientX - swipeStart.current.x
+    const deltaY = touch.clientY - swipeStart.current.y
+    swipeStart.current = null
+
+    if (Math.abs(deltaX) < 70 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) {
+      return
+    }
+
+    const currentIndex = screenOrder.indexOf(screen)
+    const nextIndex = deltaX < 0 ? currentIndex + 1 : currentIndex - 1
+    const nextScreen = screenOrder[nextIndex]
+
+    if (nextScreen) navigateTo(nextScreen)
   }
 
   async function refreshProfile() {
@@ -218,7 +258,7 @@ export default function App() {
     setProfile(nextProfile)
   }
 
-  function startTransfer(event: React.FormEvent<HTMLFormElement>) {
+  function startTransfer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     if (!/^[0-9]+$/.test(amountText)) {
@@ -268,8 +308,9 @@ export default function App() {
     }
   }
 
-  async function redeemPromo(event: React.FormEvent<HTMLFormElement>) {
+  async function redeemPromo(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
     if (!promoCode.trim()) {
       setToast('Введите промокод')
       return
@@ -318,216 +359,284 @@ export default function App() {
 
   return (
     <main className="app-shell">
-      {toast && <div className="toast">{toast}</div>}
-
-      {screen === 'home' && (
-        <>
-          <section className="balance-section">
-            <div className="balance-label">Общий баланс</div>
-            <div className="balance-value">
-              <strong>{(profile?.balance ?? 0).toLocaleString('ru-RU')}</strong>
-              <span>Ntoken</span>
-            </div>
-
-            <div className="wallet-actions">
-              <button
-                className="wallet-action"
-                onClick={() => setToast('функция пока что не работает')}
-              >
-                <span className="wallet-icon"><Icon name="arrowUp" /></span>
-                Вывод
-              </button>
-
-              <button
-                className="wallet-action"
-                onClick={() =>
-                  setToast(
-                    'Скоро добавим другие способы оплаты. За пополнением обратитесь к разработчику.',
-                  )
-                }
-              >
-                <span className="wallet-icon"><Icon name="arrowDown" /></span>
-                Пополнение
-              </button>
-            </div>
-
-            <p className="deposit-note">
-              Скоро добавим другие способы оплаты. За пополнением обратитесь к{' '}
-              <a href="https://t.me/SupremeTheGod" target="_blank" rel="noreferrer">
-                разработчику
-              </a>
-              .
-            </p>
-          </section>
-
-          <button
-            className="banner-placeholder"
-            onClick={() => setToast('Ссылка на баннер пока не добавлена')}
-            aria-label="Баннер, ссылка будет добавлена позже"
-          >
-            <span>N9TYDTEAM</span>
-            <small>КОМАНДА РАЗРАБОТЧИКОВ</small>
-          </button>
-
-          <h1 className="section-title">Сервисы</h1>
-          <section className="service-grid">
-            <button className="service-card service-card-wide" onClick={() => openScreen('services')}>
-              <span className="service-icon green"><Icon name="chart" /></span>
-              <strong>Услуги</strong>
-            </button>
-
-            <button className="service-card service-card-wide" onClick={() => openScreen('transfer')}>
-              <span className="service-icon orange"><Icon name="people" /></span>
-              <strong>Передача Ntoken</strong>
-            </button>
-
-            <button className="service-card" onClick={() => openScreen('tasks')}>
-              <span className="service-icon blue"><Icon name="tasks" /></span>
-              <strong>Задания</strong>
-              <span className="service-caption">Промокоды и награды</span>
-            </button>
-
-            <button className="service-card" onClick={() => openScreen('referrals')}>
-              <span className="service-icon tan"><Icon name="referral" /></span>
-              <strong>Рефералы</strong>
-            </button>
-          </section>
-        </>
-      )}
-
-      {screen !== 'home' && (
-        <header className="page-header">
-          <button className="back-button" onClick={goBack} aria-label="Назад">
-            <Icon name="back" />
-          </button>
-          <h1>
-            {screen === 'transfer' && 'Передача Ntoken'}
-            {screen === 'services' && 'Поисковые'}
-            {screen === 'tasks' && 'Задания'}
-            {screen === 'referrals' && 'Реферальная программа'}
-          </h1>
-        </header>
-      )}
-
-      {screen === 'transfer' && (
-        <section className="panel transfer-panel">
-          <div className="person-row">
-            <div className="avatar">
-              {profile?.photoUrl ? <img src={profile.photoUrl} alt="" /> : 'Вы'}
-            </div>
-            <div>
-              <span className="muted">Отправитель</span>
-              <strong>Вы</strong>
-            </div>
-            <span className="person-tag">Ntoken</span>
-          </div>
-
-          <div className="person-row">
-            <div className="avatar recipient-avatar">
-              {recipient?.first_name?.slice(0, 1).toUpperCase() || '?'}
-            </div>
-            <label className="recipient-field">
-              <span className="muted">Получатель</span>
-              <input
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                placeholder="@username"
-                autoComplete="off"
-                maxLength={33}
-              />
-            </label>
-          </div>
-
-          <p className="lookup-message">{lookupMessage || 'Введите username получателя'}</p>
-
-          <form onSubmit={startTransfer}>
-            <label className="amount-field">
-              <span>Сумма:</span>
-              <input
-                value={amountText}
-                onChange={(event) => setAmountText(event.target.value)}
-                placeholder="0"
-                inputMode="numeric"
-                autoComplete="off"
-              />
-              <b>Nt</b>
-            </label>
-            <button className="primary-button" type="submit">
-              Провести транзакцию
-            </button>
-          </form>
-        </section>
-      )}
-
-      {screen === 'services' && (
-        <section className="empty-state">
-          <p>Пока пусто</p>
-        </section>
-      )}
-
-      {screen === 'tasks' && (
-        <section className="panel promo-panel">
-          <h2>Промокоды</h2>
-          <p className="muted">Вводите промокоды и получайте награды</p>
-          <form onSubmit={redeemPromo}>
-            <label className="promo-label" htmlFor="promo-code">Введите промокод</label>
-            <input
-              id="promo-code"
-              className="text-input"
-              value={promoCode}
-              onChange={(event) => setPromoCode(event.target.value)}
-              placeholder="Промокод"
-              autoComplete="off"
-              maxLength={64}
-            />
-            <button className="primary-button" type="submit" disabled={busy}>
-              {busy ? 'Проверяем…' : 'Подтвердить'}
-            </button>
-          </form>
-        </section>
-      )}
-
-      {screen === 'referrals' && (
-        <section className="panel referral-panel">
-          <div className="referral-symbol"><Icon name="people" /></div>
-          <h2>Пригласите друзей</h2>
-          <p className="muted">
-            Приглашайте знакомых и получайте Ntoken за каждого зашедшего по вашей
-            реферальной ссылке. Вы получите 2 Nt.
-          </p>
-          <p className="referral-unavailable">
-            Генерация ссылки и начисление награды ещё не подключены на сервере.
-          </p>
-        </section>
-      )}
-
-      {confirmAmount !== null && (
-        <div className="modal-backdrop" role="presentation">
-          <section className="confirm-modal" role="dialog" aria-modal="true">
-            <h2>Подтверждение перевода</h2>
-            <p>
-              Подтверждаете совершить транзакцию на{' '}
-              <strong>{confirmAmount} Ntoken</strong>?
-            </p>
-            <div className="modal-actions">
-              <button
-                className="secondary-button"
-                onClick={() => setConfirmAmount(null)}
-                disabled={busy}
-              >
-                Отмена
-              </button>
-              <button
-                className="primary-button"
-                onClick={confirmTransfer}
-                disabled={busy}
-              >
-                {busy ? 'Обработка…' : 'Подтвердить'}
-              </button>
-            </div>
-          </section>
+      {toast && (
+        <div key={toast} className="toast" role="status">
+          {toast}
         </div>
       )}
+
+      <div
+        key={screen}
+        className="screen-content"
+        data-direction={transitionDirection}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={() => {
+          swipeStart.current = null
+        }}
+      >
+        {screen === 'home' && (
+          <>
+            <section className="balance-section">
+              <div className="balance-label">Общий баланс</div>
+              <div className="balance-value">
+                <strong>
+                  {(profile?.balance ?? 0).toLocaleString('ru-RU')}
+                </strong>
+                <span>Ntoken</span>
+              </div>
+
+              <div className="wallet-actions">
+                <button
+                  className="wallet-action"
+                  onClick={() => setToast('функция пока что не работает')}
+                >
+                  <span className="wallet-icon">
+                    <Icon name="arrowUp" />
+                  </span>
+                  Вывод
+                </button>
+
+                <button
+                  className="wallet-action"
+                  onClick={() =>
+                    setToast(
+                      'Скоро добавим другие способы оплаты. За пополнением обратитесь к разработчику.',
+                    )
+                  }
+                >
+                  <span className="wallet-icon">
+                    <Icon name="arrowDown" />
+                  </span>
+                  Пополнение
+                </button>
+              </div>
+
+              <p className="deposit-note">
+                Скоро добавим другие способы оплаты. За пополнением обратитесь к{' '}
+                <a
+                  href="https://t.me/SupremeTheGod"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  разработчику
+                </a>
+                .
+              </p>
+            </section>
+
+            <a
+              className="banner-placeholder"
+              href="https://t.me/n9tydlink"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span>N9TYDTEAM</span>
+              <small>КОМАНДА РАЗРАБОТЧИКОВ</small>
+            </a>
+
+            <h1 className="section-title">Сервисы</h1>
+            <section className="service-grid">
+              <button
+                className="service-card service-card-wide"
+                onClick={() => navigateTo('services')}
+              >
+                <span className="service-icon green">
+                  <Icon name="chart" />
+                </span>
+                <strong>Услуги</strong>
+              </button>
+
+              <button
+                className="service-card service-card-wide"
+                onClick={() => navigateTo('transfer')}
+              >
+                <span className="service-icon orange">
+                  <Icon name="people" />
+                </span>
+                <strong>Передача Ntoken</strong>
+              </button>
+
+              <button
+                className="service-card"
+                onClick={() => navigateTo('tasks')}
+              >
+                <span className="service-icon blue">
+                  <Icon name="tasks" />
+                </span>
+                <strong>Промокоды</strong>
+                <span className="service-caption">
+                  Вводите промокоды и получайте награды
+                </span>
+              </button>
+
+              <button
+                className="service-card"
+                onClick={() => navigateTo('referrals')}
+              >
+                <span className="service-icon tan">
+                  <Icon name="referral" />
+                </span>
+                <strong>Рефералы</strong>
+              </button>
+            </section>
+          </>
+        )}
+
+        {screen !== 'home' && (
+          <header className="page-header">
+            <button
+              className="back-button"
+              onClick={goBack}
+              aria-label="Назад"
+            >
+              <Icon name="back" />
+            </button>
+            <h1>
+              {screen === 'transfer' && 'Передача Ntoken'}
+              {screen === 'services' && 'Поисковые'}
+              {screen === 'tasks' && 'Задания'}
+              {screen === 'referrals' && 'Реферальная программа'}
+            </h1>
+          </header>
+        )}
+
+        {screen === 'transfer' && (
+          <section className="panel transfer-panel">
+            <div className="person-row">
+              <div className="avatar">
+                {profile?.photoUrl ? (
+                  <img src={profile.photoUrl} alt="" />
+                ) : (
+                  'Вы'
+                )}
+              </div>
+              <div className="person-details">
+                <span className="muted">Отправитель</span>
+                <strong>Вы</strong>
+              </div>
+              <span className="person-tag">Ntoken</span>
+            </div>
+
+            <div className="person-row">
+              <div className="avatar recipient-avatar">
+                {recipient?.first_name?.slice(0, 1).toUpperCase() || ''}
+              </div>
+              <label className="recipient-field">
+                <span className="muted">Получатель</span>
+                <input
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  placeholder="@username"
+                  autoComplete="off"
+                  maxLength={33}
+                />
+              </label>
+            </div>
+
+            <p className="lookup-message">
+              {lookupMessage || 'Введите username получателя'}
+            </p>
+
+            <form onSubmit={startTransfer}>
+              <label className="amount-field">
+                <span>Сумма:</span>
+                <input
+                  value={amountText}
+                  onChange={(event) => setAmountText(event.target.value)}
+                  placeholder="0"
+                  inputMode="numeric"
+                  autoComplete="off"
+                />
+                <b>Nt</b>
+              </label>
+              <button className="primary-button" type="submit">
+                Провести транзакцию
+              </button>
+            </form>
+          </section>
+        )}
+
+        {screen === 'services' && (
+          <section className="empty-state">
+            <p>Пока пусто</p>
+          </section>
+        )}
+
+        {screen === 'tasks' && (
+          <section className="panel promo-panel">
+            <h2>Промокоды</h2>
+            <p className="muted">
+              Вводите промокоды и получайте награды
+            </p>
+            <form onSubmit={redeemPromo}>
+              <label className="promo-label" htmlFor="promo-code">
+                Введите промокод
+              </label>
+              <input
+                id="promo-code"
+                className="text-input"
+                value={promoCode}
+                onChange={(event) => setPromoCode(event.target.value)}
+                placeholder="Промокод"
+                autoComplete="off"
+                maxLength={64}
+              />
+              <button
+                className="primary-button"
+                type="submit"
+                disabled={busy}
+              >
+                {busy ? 'Проверяем…' : 'Подтвердить'}
+              </button>
+            </form>
+          </section>
+        )}
+
+        {screen === 'referrals' && (
+          <section className="panel referral-panel">
+            <div className="referral-symbol">
+              <Icon name="people" />
+            </div>
+            <h2>Пригласите друзей</h2>
+            <p className="muted">
+              Приглашайте знакомых и получайте Ntoken за каждого зашедшего по
+              вашей реферальной ссылке. Вы получите 2 Nt.
+            </p>
+            <p className="referral-unavailable">
+              Генерация ссылки и начисление награды ещё не подключены на сервере.
+            </p>
+          </section>
+        )}
+
+        {confirmAmount !== null && (
+          <div className="modal-backdrop" role="presentation">
+            <section className="confirm-modal" role="dialog" aria-modal="true">
+              <h2>Подтверждение перевода</h2>
+              <p>
+                Подтверждаете совершить транзакцию на{' '}
+                <strong>{confirmAmount} Ntoken</strong>?
+              </p>
+              <div className="modal-actions">
+                <button
+                  className="secondary-button"
+                  onClick={() => setConfirmAmount(null)}
+                  disabled={busy}
+                >
+                  Отмена
+                </button>
+                <button
+                  className="primary-button"
+                  onClick={confirmTransfer}
+                  disabled={busy}
+                >
+                  {busy ? 'Обработка…' : 'Подтвердить'}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
     </main>
   )
 }

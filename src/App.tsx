@@ -568,11 +568,15 @@ export default function App() {
         {screen === 'services' && (
           <section className="service-grid service-grid-single">
             <button className="service-card nft-service-card" onClick={() => navigateTo('nft')}>
-              <span className="service-icon blue">
-                <Icon name="search" />
+              <span className="nft-service-meta">
+                <span className="service-icon blue">
+                  <Icon name="search" />
+                </span>
+                <span className="nft-service-free">FREE</span>
+                <span className="nft-service-status">в тестировании</span>
               </span>
               <strong>NFT-поиск</strong>
-              <span className="service-caption">Поиск подарков по коллекции и атрибутам</span>
+              <span className="nft-service-description">Поиск подарков по коллекции и атрибутам</span>
             </button>
           </section>
         )}

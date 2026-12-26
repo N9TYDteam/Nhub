@@ -140,6 +140,56 @@
   grid-column: span 6;
 }
 
+.nft-service-card {
+  min-height: 140px;
+  gap: 12px;
+  border-radius: 28px;
+  padding: 22px 20px;
+  background: linear-gradient(145deg, #191919, #141414);
+}
+
+.nft-service-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.nft-service-card .service-icon,
+.nft-service-card .service-icon svg {
+  width: 34px;
+  height: 34px;
+}
+
+.nft-service-free {
+  border: 1.5px solid #39c96b;
+  border-radius: 10px;
+  padding: 5px 10px;
+  color: #39c96b;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.nft-service-status {
+  overflow: hidden;
+  color: #85858d;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nft-service-card strong {
+  font-size: 22px;
+}
+
+.nft-service-description {
+  margin-top: -8px;
+  color: #85858d;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
 .service-card {
   display: flex;
   min-width: 0;

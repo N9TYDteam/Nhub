@@ -330,11 +330,158 @@
   text-align: right;
 }
 
-.nft-owner-link {
-  align-self: flex-end;
-  margin: -6px 4px 12px;
+.nft-owner-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid #303030;
+  padding: 14px 4px 4px;
+}
+
+.nft-owner-avatar {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #303030;
+}
+
+.nft-owner-avatar-fallback {
+  color: #ddd;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.nft-owner-info {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.nft-owner-info > span {
+  color: #888;
+  font-size: 12px;
+}
+
+.nft-owner-info > strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+
+.nft-owner-telegram {
   color: #c7c7c7;
+  font-size: 12px;
+}
+
+.nft-owner-load-error {
+  color: #ff8b95;
+  font-size: 11px;
+}
+
+.nft-account-link {
+  border: 0;
+  padding: 0;
+  color: #39c96b;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.nft-owner-backdrop {
+  z-index: 32;
+}
+
+.nft-owner-profile {
+  position: relative;
+  width: min(100%, 420px);
+  max-height: min(90dvh, 760px);
+  overflow-y: auto;
+  border: 1px solid #343434;
+  border-radius: 24px;
+  padding: 30px 18px 20px;
+  background: #171717;
+}
+
+.nft-owner-profile .nft-modal-close {
+  top: 14px;
+  left: 14px;
+  right: auto;
+  font-size: 28px;
+}
+
+.nft-owner-profile-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 8px 22px;
+  text-align: center;
+}
+
+.nft-owner-profile-avatar {
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #303030;
+}
+
+.nft-owner-profile-heading h2 {
+  margin: 13px 0 4px;
+  font-size: 21px;
+}
+
+.nft-owner-profile-heading > a {
+  color: #aaa;
+  font-size: 14px;
+}
+
+.nft-owner-hidden,
+.nft-owner-status {
+  color: #888;
   font-size: 13px;
+}
+
+.nft-owner-profile-details > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 10px;
+  border-top: 1px solid #303030;
+  padding: 13px 4px;
+}
+
+.nft-owner-profile-details > div > span {
+  grid-column: 1 / -1;
+  color: #888;
+  font-size: 12px;
+}
+
+.nft-owner-profile-details strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.nft-owner-profile-details button {
+  border: 0;
+  padding: 0;
+  color: #39c96b;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
 }
 
 .nft-sheet-backdrop {

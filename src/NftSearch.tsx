@@ -46,7 +46,7 @@ type GiftsResponse = {
 
 type Sheet = 'collection' | 'model' | null
 
-const apiBase = 'https://0351.app/v1'
+const apiBase = '/api/nft'
 const apiToken = import.meta.env.VITE_0351_API_TOKEN
 
 async function fetchApi<T>(url: string): Promise<T> {

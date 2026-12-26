@@ -8,4 +8,13 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  server: {
+    proxy: {
+      '/api/nft': {
+        target: 'https://0351.app',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/nft/, '/v1'),
+      },
+    },
+  },
 })

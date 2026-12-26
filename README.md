@@ -30,3 +30,12 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## NFT search
+
+The Services screen includes an NFT search backed by the public 0351 API. If the
+API requires a browser token, set `VITE_0351_API_TOKEN` in `.env.local` for local
+development and in the production build environment before building the app.
+Vite embeds `VITE_*` values in the client bundle, so use only a token intended
+for public client-side use. If the API does not allow browser requests, the
+integration needs a server-side proxy instead.

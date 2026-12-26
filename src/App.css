@@ -136,6 +136,10 @@
   gap: 10px;
 }
 
+.service-grid-single .service-card {
+  grid-column: span 6;
+}
+
 .service-card {
   display: flex;
   min-width: 0;

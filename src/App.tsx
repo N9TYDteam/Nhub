@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type TouchEvent,
 } from 'react'
+import NftSearch from './NftSearch'
 import './App.css'
 
 type TelegramWebApp = {
@@ -28,7 +29,7 @@ type Recipient = {
   first_name: string
 }
 
-type Screen = 'home' | 'services' | 'transfer' | 'tasks' | 'referrals'
+type Screen = 'home' | 'services' | 'nft' | 'transfer' | 'tasks' | 'referrals'
 
 const telegram = (window as Window & {
   Telegram?: { WebApp?: TelegramWebApp }
@@ -37,6 +38,7 @@ const telegram = (window as Window & {
 const screenOrder: Screen[] = [
   'home',
   'services',
+  'nft',
   'transfer',
   'tasks',
   'referrals',
@@ -81,6 +83,12 @@ function Icon({ name }: { name: string }) {
         <path d="M9 15V9" />
         <path d="M14 15V5" />
         <path d="M19 15v-4" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="10.8" cy="10.8" r="6.8" />
+        <path d="m16 16 4.5 4.5" />
       </>
     ),
     people: (
@@ -483,7 +491,7 @@ export default function App() {
           </>
         )}
 
-        {screen !== 'home' && (
+        {screen !== 'home' && screen !== 'nft' && (
           <header className="page-header">
             <button
               className="back-button"
@@ -494,7 +502,7 @@ export default function App() {
             </button>
             <h1>
               {screen === 'transfer' && 'Передача Ntoken'}
-              {screen === 'services' && 'Поисковые'}
+              {screen === 'services' && 'Услуги'}
               {screen === 'tasks' && 'Задания'}
               {screen === 'referrals' && 'Реферальная программа'}
             </h1>
@@ -558,9 +566,19 @@ export default function App() {
         )}
 
         {screen === 'services' && (
-          <section className="empty-state">
-            <p>Пока пусто</p>
+          <section className="service-grid service-grid-single">
+            <button className="service-card nft-service-card" onClick={() => navigateTo('nft')}>
+              <span className="service-icon blue">
+                <Icon name="search" />
+              </span>
+              <strong>NFT-поиск</strong>
+              <span className="service-caption">Поиск подарков по коллекции и атрибутам</span>
+            </button>
           </section>
+        )}
+
+        {screen === 'nft' && (
+          <NftSearch onBack={() => navigateTo('services')} />
         )}
 
         {screen === 'tasks' && (
